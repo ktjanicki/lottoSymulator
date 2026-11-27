@@ -60,9 +60,9 @@
   --gold-lo: #d97706;
   --gold-text: #1f1500;
   --gold-ring: rgba(217, 119, 6, 0.35);
-  /* Wiersz zestawu, który padł najczęściej w symulacji liczb. */
-  --highlight: rgba(251, 191, 36, 0.2);
-  --highlight-ring: #d97706;
+  /* Wiersz zestawu, który padł najczęściej w symulacji liczb: odcień --go,
+     przezroczysty — złote i niebieskie kule zostają czytelne. */
+  --highlight: rgba(34, 197, 94, 0.24);
   /* Wypełnienie paska symulacji liczb: jasny odcień --go, żeby podpis
      (--text) miał kontrast i na wypełnionej, i na pustej części. */
   --fill: rgba(21, 128, 61, 0.22);
@@ -106,8 +106,7 @@
     --ball-lo: #1a1e33;
     --ball-text: #e8eaf6;
     --gold-ring: rgba(251, 191, 36, 0.4);
-    --highlight: rgba(251, 191, 36, 0.16);
-    --highlight-ring: #fbbf24;
+    --highlight: rgba(34, 197, 94, 0.22);
     --fill: rgba(34, 197, 94, 0.3);
     --euro-ring: rgba(96, 165, 250, 0.45);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);
@@ -510,16 +509,14 @@ h2 {
   cursor: not-allowed;
 }
 
-/* Zestaw, który padł najczęściej w symulacji liczb. Tło i obwódka cieniem
-   poza ramką wiersza: padding albo border zmieniłyby jego wysokość i karta
-   skoczyłaby z wynikiem. Rozpiętość cienia mniejsza od odstępu wierszy
-   (.generatedSets), żeby nie zachodził na sąsiada. */
+/* Zestaw, który padł najczęściej w symulacji liczb: zielone tło. Poza ramkę
+   wiersza sięga cieniem w kolorze tła — padding zmieniłby wysokość wiersza
+   i karta skoczyłaby z wynikiem. Rozpiętość cienia mniejsza od odstępu
+   wierszy (.generatedSets), żeby nie zachodził na sąsiada. */
 .generatedSet.recountWinner {
   border-radius: 6px;
   background: var(--highlight);
-  box-shadow:
-    0 0 0 5px var(--highlight),
-    0 0 0 7px var(--highlight-ring);
+  box-shadow: 0 0 0 6px var(--highlight);
 }
 
 /* Symulacja liczb pod zestawami: przycisk i pasek w jednej komórce siatki,
@@ -528,7 +525,7 @@ h2 {
    trzyma miejsce: karta nie rośnie, gdy się pojawia. */
 .recount {
   display: grid;
-  margin-top: 24px;
+  margin-top: 36px;
 }
 
 .recount > .recountButton,
@@ -537,8 +534,8 @@ h2 {
 }
 
 .recountButton {
-  min-height: 52px;
-  padding: 10px 20px;
+  min-height: 46px;
+  padding: 8px 20px;
   border: none;
   border-radius: 12px;
   font-weight: 600;
@@ -585,7 +582,7 @@ h2 {
   align-items: center;
   justify-content: center;
   align-self: stretch;
-  min-height: 52px;
+  min-height: 46px;
   overflow: hidden;
   border-radius: 12px;
   background: var(--surface-2);
