@@ -9,12 +9,18 @@
 // (pomiar: 4,4 mln losowań/s zamiast kilkunastu; miliard losowań trwałby
 // 4 minuty zamiast jednej).
 
-import { PROGRESS_EVERY, gameRules } from './simulation.js';
+import { PROGRESS_EVERY, gameRules, splitTicket } from './simulation.js';
 
 // Liczby losowań do wyboru na stronie — jedyne miejsce, z którego bierze je
 // strona (przyciski) i testy.
 // Pierwsza jest zaznaczona przy wejściu na stronę.
 export const GENERATOR_DRAWS = [100_000_000, 300_000_000, 500_000_000, 1_000_000_000, 2_000_000_000, 3_000_000_000];
+
+// Tyle losowań przeprowadza symulacja liczb — drugie liczenie, tylko
+// zestawów z wyniku generatora (recountSets). Jedyne miejsce z tą liczbą:
+// strona wysyła ją workerowi. Czas rośnie z nią liniowo: 3 mld to ok. 50 s
+// na komputerze (pomiar, Node), na telefonie kilka razy dłużej.
+export const RECOUNT_DRAWS = 3_000_000_000;
 
 // Tyle najczęstszych zestawów zwraca generator i pokazuje strona (wiersze
 // wyniku w index.js, wysokość karty w style.css).
@@ -74,6 +80,18 @@ const unrank = (pool, rank) => {
 
 // Liczba zestawów gry o pulach `pools` ({max, size}, jak w GAMES).
 export const combinationsCount = (pools) => pools.reduce((product, { max, size }) => product * choose(max, size), 1);
+
+// Numer zestawu puli (liczby rosnąco, od 1) — odwrotność unrank.
+const rank = (pool, numbers) => {
+  const ranks = rankTable(pool);
+  return numbers.reduce((sum, number, i) => sum + ranks[i * pool.max + number - 1], 0);
+};
+
+// Numer zestawu `numbers` (pula po puli, każda rosnąco) — odwrotność
+// combinationAt. Pomylona kolejność cyfr liczyłaby trafienia innego zestawu
+// niż pokazany, a wynik wyglądałby poprawnie.
+export const combinationIndex = (pools, numbers) =>
+  pools.reduce((index, pool, p) => index * choose(pool.max, pool.size) + rank(pool, numbers[p]), 0);
 
 // Zestaw o numerze 0 … combinationsCount − 1, pula po puli, każda rosnąco.
 // Numer to liczba o podstawach „zestawy puli” — ostatnia pula w najniższej
@@ -172,11 +190,78 @@ export const mostFrequentDraws = (
   };
 };
 
+// Symulacja liczb: losuje `draws` razy z pul `pools` (jak mostFrequentDraws)
+// i liczy tylko trafienia zestawów `sets` (każdy pula po puli, rosnąco).
+// Zwraca `hits` (trafienia w kolejności `sets`) i `winner` — indeks zestawu,
+// który padł najczęściej, albo null, gdy żaden nie padł. Przy remisie wygrywa
+// zestaw, który pierwszy doszedł do największej liczby trafień, jak w czołówce
+// generatora. onProgress dostaje liczbę losowań co progressEvery (nie po ostatnim).
+export const recountSets = (
+  pools,
+  sets,
+  draws,
+  random = Math.random,
+  { onProgress, progressEvery = PROGRESS_EVERY } = {}
+) => {
+  if (!Number.isInteger(draws) || draws < 1) {
+    throw new RangeError(`Liczba losowań ma być dodatnią liczbą całkowitą, jest: ${draws}.`);
+  }
+  const total = combinationsCount(pools);
+  const targets = Float64Array.from(sets, (numbers) => combinationIndex(pools, numbers));
+  // Powtórzony zestaw nigdy nie dostałby trafień (pętla bierze pierwszy) —
+  // podświetlenie mówiłoby, że padł rzadziej od swojego bliźniaka.
+  if (targets.length === 0 || new Set(targets).size !== targets.length) {
+    throw new RangeError(`Zestawy mają być niepuste i różne, są: ${JSON.stringify(sets)}.`);
+  }
+  // Float64Array, nie węższy licznik: Mini Lotto przy 3 mld losowań to średnio
+  // ok. 3500 trafień na zestaw, przy 20 mld Uint16Array przekręciłby się
+  // bez słowa.
+  const hits = new Float64Array(targets.length);
+  let winner = -1;
+  let winnerHits = 0;
+  let untilProgress = progressEvery;
+  // Zwykłe pętle i tablice: to środek 3 mld losowań.
+  for (let draw = 1; draw <= draws; draw++) {
+    const index = Math.floor(random() * total);
+    for (let i = 0; i < targets.length; i++) {
+      if (targets[i] === index) {
+        const count = ++hits[i];
+        // Ściśle większe: zestaw, który doszedł do remisu później, nie
+        // odbiera zwycięstwa.
+        if (count > winnerHits) {
+          winnerHits = count;
+          winner = i;
+        }
+        break;
+      }
+    }
+    if (--untilProgress === 0 && draw !== draws) {
+      untilProgress = progressEvery;
+      onProgress?.({ drawsNumber: draw });
+    }
+  }
+  return { hits: Array.from(hits), winner: winner < 0 ? null : winner, drawsNumber: draws };
+};
+
 // Wejście i wyjście workera strony: gra z GAMES i liczba losowań; wynik
 // i postęp z czasem trwania w milisekundach (formatowanie należy do strony).
 export const generator = (game, draws, random = Math.random, { onProgress, progressEvery } = {}) => {
   const start = performance.now();
   const result = mostFrequentDraws(gameRules(game).pools, draws, random, {
+    onProgress: onProgress && ((progress) => onProgress({ ...progress, durationMs: performance.now() - start })),
+    progressEvery,
+  });
+  return { ...result, durationMs: performance.now() - start };
+};
+
+// Wejście i wyjście workera dla symulacji liczb: zestawy płasko, jak kupon
+// i wpis historii generatora. splitTicket — ta sama kontrola co kupon: zestaw
+// spoza puli dostałby numer innego zestawu.
+export const recount = (game, sets, draws, random = Math.random, { onProgress, progressEvery } = {}) => {
+  const start = performance.now();
+  const pools = gameRules(game).pools;
+  const parts = Array.isArray(sets) ? sets.map((numbers) => splitTicket(game, numbers)) : [];
+  const result = recountSets(pools, parts, draws, random, {
     onProgress: onProgress && ((progress) => onProgress({ ...progress, durationMs: performance.now() - start })),
     progressEvery,
   });

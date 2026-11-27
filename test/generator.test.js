@@ -8,7 +8,9 @@
 // - licznik przepełniony bez słowa przy zbyt wielu losowaniach (przekręcony
 //   przez zero albo stojący na 255 u wielu zestawów naraz) — także w grze
 //   z małą liczbą zestawów (Mini Lotto), gdzie bajt nie wystarcza;
-// - postęp zgłaszany po ostatnim losowaniu albo wcale.
+// - postęp zgłaszany po ostatnim losowaniu albo wcale;
+// - symulacja liczb, która liczy trafienia innego zestawu niż pokazany,
+//   podświetla nie ten zestaw albo przy remisie zmienia zwycięzcę.
 // Generator z ziarnem albo skrypt wartości random — wynik testu nie zależy od losu.
 
 const { test } = require('node:test');
@@ -16,10 +18,14 @@ const assert = require('node:assert/strict');
 const {
   GENERATOR_DRAWS,
   GENERATOR_SETS,
+  RECOUNT_DRAWS,
   combinationAt,
+  combinationIndex,
   combinationsCount,
   generator,
   mostFrequentDraws,
+  recount,
+  recountSets,
 } = require('../generator.js');
 const { GAMES, PROGRESS_EVERY, splitTicket } = require('../simulation.js');
 
@@ -226,22 +232,33 @@ test('postęp co progressEvery losowań, bez zgłoszenia po ostatnim — koniec 
   assert.ok(Number.isFinite(result.durationMs));
 });
 
-// Worker ustawia globalne onmessage przy wczytaniu modułu (patrz test/simulation.test.js).
-test('worker w trybie generatora wysyła postęp i wynik z zestawami — inaczej strona nie ma czego pokazać', () => {
+// Worker ustawia globalne onmessage raz, przy wczytaniu modułu — kolejny
+// require zwraca moduł z pamięci podręcznej (także po usunięciu z
+// require.cache: to moduł ES) i niczego nie ustawia, więc uchwyt
+// zapamiętujemy przy pierwszym wywołaniu, jak w test/simulation.test.js.
+let workerHandler;
+const runWorker = (data, random) => {
   const messages = [];
   globalThis.postMessage = (message) => messages.push(message);
   const originalRandom = Math.random;
-  Math.random = () => 0;
+  Math.random = random;
   try {
-    globalThis.onmessage = null;
-    delete require.cache[require.resolve('../simulationWorker.js')];
-    require('../simulationWorker.js');
-    globalThis.onmessage({ data: { mode: 'generator', game: 'eurojackpot', draws: PROGRESS_EVERY + 1 } });
+    if (!workerHandler) {
+      globalThis.onmessage = null;
+      require('../simulationWorker.js');
+      workerHandler = globalThis.onmessage;
+    }
+    workerHandler({ data });
   } finally {
     Math.random = originalRandom;
     delete globalThis.postMessage;
     delete globalThis.onmessage;
   }
+  return messages;
+};
+
+test('worker w trybie generatora wysyła postęp i wynik z zestawami — inaczej strona nie ma czego pokazać', () => {
+  const messages = runWorker({ mode: 'generator', game: 'eurojackpot', draws: PROGRESS_EVERY + 1 }, () => 0);
   assert.deepEqual(
     messages.map((m) => [m.type, m.drawsNumber]),
     [
@@ -260,4 +277,138 @@ test('worker w trybie generatora wysyła postęp i wynik z zestawami — inaczej
       hits: 255,
     },
   ]);
+});
+
+test('numer zestawu z combinationIndex to odwrotność combinationAt — inaczej symulacja liczb liczy inny zestaw niż pokazany', () => {
+  for (let index = 0; index < 30; index++) assert.equal(combinationIndex(SMALL, combinationAt(SMALL, index)), index);
+  for (const [game, { pools }] of Object.entries(GAMES)) {
+    const total = combinationsCount(pools);
+    const random = seeded(11);
+    for (const index of [
+      0,
+      1,
+      total - 2,
+      total - 1,
+      ...Array.from({ length: 2000 }, () => Math.floor(random() * total)),
+    ]) {
+      assert.equal(combinationIndex(pools, combinationAt(pools, index)), index, `${game}, zestaw nr ${index}`);
+    }
+  }
+});
+
+test('symulacja liczb liczy trafienia każdego zestawu i wskazuje najczęstszy — pozostałe losowania pomija', () => {
+  const sets = [4, 17, 29].map((index) => combinationAt(SMALL, index));
+  const result = recountSets(SMALL, sets, 8, drawing(30, [4, 17, 0, 17, 29, 17, 5, 4]));
+  assert.deepEqual(result, { hits: [2, 3, 1], winner: 1, drawsNumber: 8 });
+});
+
+test('przy remisie wygrywa zestaw, który pierwszy doszedł do największej liczby trafień — nie ten wyżej na liście', () => {
+  const sets = [9, 21, 3].map((index) => combinationAt(SMALL, index));
+  // 21 dochodzi do dwóch trafień przed 9; 3 — raz.
+  assert.equal(recountSets(SMALL, sets, 5, drawing(30, [9, 21, 21, 9, 3])).winner, 1);
+  // 9 dochodzi do dwóch pierwszy, a 21 potem tylko je wyrównuje.
+  assert.equal(recountSets(SMALL, sets, 5, drawing(30, [21, 9, 9, 21, 3])).winner, 0);
+});
+
+test('żaden zestaw nie padł — brak zwycięzcy, a nie podświetlony pierwszy wiersz', () => {
+  const sets = [1, 2].map((index) => combinationAt(SMALL, index));
+  assert.deepEqual(recountSets(SMALL, sets, 3, drawing(30, [0, 5, 29])), {
+    hits: [0, 0],
+    winner: null,
+    drawsNumber: 3,
+  });
+});
+
+test('symulacja liczb zgadza się z naiwnym zliczaniem tych samych losowań — każda gra', () => {
+  for (const [game, { pools }] of Object.entries(GAMES)) {
+    const total = combinationsCount(pools);
+    const draws = 200_000;
+    const random = seeded(2027);
+    const indexes = Array.from({ length: draws }, () => Math.floor(random() * total));
+    // Zestawy, które w tych losowaniach padły (pierwsze sześć różnych), żeby
+    // liczniki nie stały na zerze.
+    const chosen = [...new Set(indexes)].slice(0, GENERATOR_SETS);
+    const expected = chosen.map((index) => indexes.filter((drawn) => drawn === index).length);
+    const sets = chosen.map((index) => combinationAt(pools, index).flat());
+    const result = recount(game, sets, draws, seeded(2027));
+    assert.deepEqual(result.hits, expected, game);
+    assert.ok(result.hits[result.winner] === Math.max(...expected), game);
+    assert.ok(Number.isFinite(result.durationMs));
+  }
+});
+
+test('skrajne wartości random trafiają w pierwszy i ostatni zestaw gry, nie poza numerację', () => {
+  const sets = [
+    [1, 2, 3, 4, 5, 6],
+    [44, 45, 46, 47, 48, 49],
+  ];
+  assert.deepEqual(recount('lotto', sets, 3, () => 0).hits, [3, 0]);
+  assert.deepEqual(recount('lotto', sets, 3, () => 1 - Number.EPSILON / 2).hits, [0, 3]);
+});
+
+test('zestaw spoza gry, powtórzony albo brak zestawów to błąd z komunikatem, nie liczenie innego zestawu', () => {
+  assert.throws(() => recount('lotto', [[0, 1, 2, 3, 4, 5]], 10, seeded(1)), /Kupon ma mieć 6 różnych liczb 1–49/);
+  assert.throws(() => recount('eurojackpot', [[1, 2, 3, 4, 5, 1]], 10, seeded(1)), /Kupon ma mieć/);
+  assert.throws(
+    () =>
+      recount(
+        'lotto',
+        [
+          [1, 2, 3, 4, 5, 6],
+          [6, 5, 4, 3, 2, 1],
+        ],
+        10,
+        seeded(1)
+      ),
+    /różne/
+  );
+  assert.throws(() => recount('lotto', [], 10, seeded(1)), /niepuste/);
+  assert.throws(() => recount('lotto', undefined, 10, seeded(1)), /niepuste/);
+  for (const draws of [0, 1.5, '10']) {
+    assert.throws(() => recount('lotto', [[1, 2, 3, 4, 5, 6]], draws, seeded(1)), /Liczba losowań/, String(draws));
+  }
+  assert.throws(() => recount('keno', [[1, 2, 3, 4, 5, 6]], 10), /Nieznana gra/);
+});
+
+test('symulacja liczb to 3 mld losowań — tyle wysyła strona', () => {
+  assert.equal(RECOUNT_DRAWS, 3_000_000_000);
+});
+
+test('symulacja liczb zgłasza postęp co progressEvery losowań, bez zgłoszenia po ostatnim', () => {
+  const progress = [];
+  const result = recount('minilotto', [[1, 2, 3, 4, 5]], 9, seeded(3), {
+    onProgress: (p) => progress.push(p),
+    progressEvery: 3,
+  });
+  assert.deepEqual(
+    progress.map((p) => p.drawsNumber),
+    [3, 6]
+  );
+  assert.ok(progress.every((p) => Number.isFinite(p.durationMs)));
+  assert.equal(result.drawsNumber, 9);
+});
+
+test('worker w trybie symulacji liczb wysyła postęp i zwycięzcę — inaczej strona nie ma czego podświetlić', () => {
+  // Zawsze ostatni zestaw gry: trafia go drugi z podanych.
+  const messages = runWorker(
+    {
+      mode: 'recount',
+      game: 'eurojackpot',
+      sets: [
+        [1, 2, 3, 4, 5, 1, 2],
+        [46, 47, 48, 49, 50, 11, 12],
+      ],
+      draws: PROGRESS_EVERY + 1,
+    },
+    () => 1 - Number.EPSILON / 2
+  );
+  assert.deepEqual(
+    messages.map((m) => [m.type, m.drawsNumber]),
+    [
+      ['progress', PROGRESS_EVERY],
+      ['result', PROGRESS_EVERY + 1],
+    ]
+  );
+  assert.equal(messages[1].winner, 1);
+  assert.deepEqual(messages[1].hits, [0, PROGRESS_EVERY + 1]);
 });

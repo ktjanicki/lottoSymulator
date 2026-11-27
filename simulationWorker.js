@@ -1,8 +1,9 @@
-import { generator } from './generator.js';
+import { generator, recount } from './generator.js';
 import { simulation } from './simulation.js';
 
 // Wiadomość od strony: {mode: 'simulator', game, numbers} — identyfikator
-// z GAMES i kupon płasko — albo {mode: 'generator', game, draws}.
+// z GAMES i kupon płasko — albo {mode: 'generator', game, draws}, albo
+// {mode: 'recount', game, sets, draws} (zestawy z wyniku generatora, płasko).
 // Wiadomości do strony: {type: 'progress'} w trakcie, {type: 'result'} na końcu,
 // {type: 'error'} zamiast wyniku, gdy liczenie rzuci (np. zły kupon, nieznana
 // gra albo tryb, brak pamięci na liczniki generatora). Bez tej ostatniej
@@ -12,6 +13,7 @@ import { simulation } from './simulation.js';
 const MODES = {
   simulator: ({ game, numbers }, options) => simulation(game, numbers, Math.random, options),
   generator: ({ game, draws }, options) => generator(game, draws, Math.random, options),
+  recount: ({ game, sets, draws }, options) => recount(game, sets, draws, Math.random, options),
 };
 
 onmessage = ({ data }) => {

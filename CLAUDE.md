@@ -53,8 +53,9 @@ Każda zmiana przechodzi te kroki, w tej kolejności:
     canonical, dane strukturalne, `robots.txt` i `sitemap.xml`); nazwa
     witryny w danych strukturalnych i w `manifest.json` — `og:title`;
   - zasady gier (pule liczb, stopnie wygranych) — `GAMES` w `simulation.js`;
-  - liczby losowań generatora i liczba zestawów w wyniku — `GENERATOR_DRAWS`
-    i `GENERATOR_SETS` w `generator.js`;
+  - liczby losowań generatora, liczba zestawów w wyniku i liczba losowań
+    symulacji liczb — `GENERATOR_DRAWS`, `GENERATOR_SETS` i `RECOUNT_DRAWS`
+    w `generator.js`;
   - Node budujący produkcję — obraz w `grossnet-vps-iac`
     (`10_versions.yml` → `images.node`); `.github/workflows/ci.yml` przepisuje
     ten numer do macierzy i trzeba go zmieniać razem z obrazem.
@@ -93,8 +94,10 @@ Każda zmiana przechodzi te kroki, w tej kolejności:
   w `index.html`) ukrywa `style.css` według `data-mode` na `<body>`; teksty
   zależne od gry (`data-for-game`) — `render()`.
 - **Worker** liczy synchronicznie — przerwanie to `terminate()`, nie wiadomość.
-  Wejście: `{mode: 'simulator', game, numbers}` albo `{mode: 'generator', game,
-draws}`; protokół: `{type: 'progress' | 'result' | 'error'}`.
+  Wejście: `{mode: 'simulator', game, numbers}`, `{mode: 'generator', game,
+draws}` albo `{mode: 'recount', game, sets, draws}` (symulacja liczb: trafienia
+  tylko zestawów z wyniku generatora); protokół:
+  `{type: 'progress' | 'result' | 'error'}`.
 - **Generator** nie wyciąga kul: losuje numer zestawu (ten sam rozkład, kilka
   razy szybciej) i trzyma licznik na każdy zestaw gry — bajt, gdy zestawów
   dużo (Eurojackpot: 140 MB w workerze), dwa bajty, gdy średnia liczba
