@@ -18,7 +18,8 @@ export const GENERATOR_DRAWS = [100_000_000, 300_000_000, 500_000_000, 1_000_000
 
 // Tyle losowań przeprowadza symulacja liczb — drugie liczenie, tylko
 // zestawów z wyniku generatora (recountSets). Jedyne miejsce z tą liczbą:
-// strona wysyła ją workerowi. Czas rośnie z nią liniowo: 3 mld to ok. 50 s
+// strona wysyła ją workerowi; słowami powtarza ją tekst „Jak działa
+// generator?” w index.html (pilnuje test). Czas rośnie z nią liniowo: 3 mld to ok. 50 s
 // na komputerze (pomiar, Node), na telefonie kilka razy dłużej.
 export const RECOUNT_DRAWS = 3_000_000_000;
 

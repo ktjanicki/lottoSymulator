@@ -124,6 +124,31 @@
         <!-- Wiersz na każdy zestaw wyniku generatora wstawia index.js
              (GENERATOR_SETS w generator.js); przed wynikiem — puste miejsca. -->
         <ol class="generatedSets" aria-label="Najczęstsze zestawy" data-for-mode="generator"></ol>
+        <!-- Symulacja liczb: kolejne losowania (RECOUNT_DRAWS w generator.js)
+             liczą tylko zestawy z wyniku; najczęstszy podświetla render().
+             Przycisk i pasek leżą w jednym miejscu, jeden ukryty pod drugim:
+             przycisk „zamienia się” w pasek bez zmiany wysokości karty.
+             Postęp bez liczb na ekranie — procent tylko dla czytnika ekranu
+             (aria-valuenow). Komunikat o zwycięzcy tylko dla czytnika: na
+             ekranie mówi o nim samo podświetlenie. -->
+        <div class="recount" data-for-mode="generator">
+          <button type="button" class="recountButton" disabled>Wykonaj symulację liczb</button>
+          <div class="recountProgress inactive">
+            <div
+              class="recountBar"
+              role="progressbar"
+              aria-label="Postęp symulacji liczb"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <span class="recountFill" aria-hidden="true"></span>
+              <span class="recountLabel">Symulacja liczb w toku</span>
+            </div>
+            <button type="button" class="recountAbort">Przerwij</button>
+          </div>
+          <p class="recountStatus visuallyHidden" role="status"></p>
+        </div>
       </section>
 
       <div class="sidePanel">
@@ -214,6 +239,10 @@
           Generator przeprowadza wybraną liczbę losowań, liczy, ile razy padł każdy zestaw liczb, i pokazuje sześć
           zestawów, które padły najczęściej. To wynik przypadku: każde losowanie jest niezależne od poprzednich, więc
           zestawy najczęstsze w symulacji nie mają w prawdziwej grze większych szans od innych.
+        </p>
+        <p>
+          Przycisk „Wykonaj symulację liczb” przeprowadza kolejne 3 miliardy losowań i podświetla ten z sześciu
+          zestawów, który padł w nich najczęściej — to również wynik przypadku.
         </p>
       </section>
       <section class="about" aria-labelledby="aboutTitle" data-for-game="lotto">

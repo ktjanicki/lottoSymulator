@@ -370,7 +370,9 @@ test('zestaw spoza gry, powtórzony albo brak zestawów to błąd z komunikatem,
   assert.throws(() => recount('keno', [[1, 2, 3, 4, 5, 6]], 10), /Nieznana gra/);
 });
 
-test('symulacja liczb to 3 mld losowań — tyle wysyła strona', () => {
+// Liczba stoi też słowami w tekście „Jak działa generator?” (index.html)
+// i w readme.md — zmiana tutaj wymaga zmiany tam.
+test('symulacja liczb to 3 mld losowań — inaczej tekst na stronie podaje inną liczbę niż ta, którą liczy worker', () => {
   assert.equal(RECOUNT_DRAWS, 3_000_000_000);
 });
 

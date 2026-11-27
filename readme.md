@@ -24,6 +24,13 @@ losowań), 1,7 MB dla Mini Lotto (licznik dwubajtowy — zestawów jest mało,
 a każdy pada przy miliardzie losowań średnio 1175 razy), 140 MB dla
 Eurojackpota.
 
+Pod wynikiem generatora przycisk „Wykonaj symulację liczb” przeprowadza
+kolejne 3 mld losowań (`RECOUNT_DRAWS` w `generator.js`), liczy w nich tylko
+sześć pokazanych zestawów i podświetla ten, który padł najczęściej (przy
+remisie — ten, który pierwszy doszedł do największej liczby trafień). Postęp
+pokazuje pasek w miejscu przycisku. Bez liczników na wszystkie zestawy:
+około minuty na komputerze w każdej grze, bez dodatkowej pamięci.
+
 ## Uruchomienie
 
 Projekt używa Parcela 2. Instalacja zależności i serwer deweloperski:
@@ -114,7 +121,8 @@ Po każdym wdrożeniu uruchom `npm run check:prod`: sprawdza, że produkcja poda
 numer z `VERSION` i że symulacja każdej gry przechodzi do wyniku (Eurojackpot
 trwa zwykle kilkadziesiąt sekund, czasem kilka minut), a generator każdej
 gry — do zestawu (Mini Lotto także przy 300 mln losowań, ponad 255 trafień
-na zestaw). Tylko czyta stronę —
+na zestaw), a symulacja liczb (Mini Lotto, 3 mld losowań, ok. minuty) — do
+podświetlonego zestawu. Tylko czyta stronę —
 zapisuje wyłącznie w przeglądarce testu.
 
 ## Licencja

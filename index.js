@@ -1,6 +1,6 @@
 import { grantAnalytics, startAnalytics } from './analytics.js';
 import { drawsNoun, formatDateTime, formatDrawsChoice, formatNumber, formatSeconds, timesNoun } from './format.js';
-import { GENERATOR_DRAWS, GENERATOR_SETS } from './generator.js';
+import { GENERATOR_DRAWS, GENERATOR_SETS, RECOUNT_DRAWS } from './generator.js';
 import {
   CONSENT_KEY,
   GENERATED_KEY,
@@ -68,6 +68,12 @@ const resultGeneratorTime = document.querySelector('.resultGeneratorTime');
 const generatedSets = document.querySelector('.generatedSets');
 const abortButton = document.querySelector('.abortButton');
 const abortedElement = document.querySelector('.simulationAborted');
+const recountButton = document.querySelector('.recountButton');
+const recountProgress = document.querySelector('.recountProgress');
+const recountBar = document.querySelector('.recountBar');
+const recountFill = document.querySelector('.recountFill');
+const recountAbort = document.querySelector('.recountAbort');
+const recountStatus = document.querySelector('.recountStatus');
 const historySection = document.querySelector('.history');
 const historyToggle = document.querySelector('.historyToggle');
 const historyLabel = document.querySelector('.historyLabel');
@@ -110,6 +116,12 @@ let generated = null;
 let simulationRunning = false;
 let simulationWorker = null;
 let lastProgress = null;
+// Symulacja liczb: wynik ({winner} — indeks w `generated` albo null, gdy
+// żaden zestaw nie padł) albo null przed nią, w trakcie i razem z każdą
+// zmianą `generated` — podświetlenie należy do zestawów, na których liczono.
+let recounted = null;
+let recountRunning = false;
+let recountWorker = null;
 // Wygrane wszystkich gier (readHistory). Przesłania globalne `history` —
 // historia przeglądarki to tu zawsze window.history.
 let history = [];
@@ -419,9 +431,10 @@ const createStaticBall = (number, pool) => {
 // i przycisk przenoszący zestaw do symulatora. Bez zestawu (przed wynikiem,
 // w trakcie liczenia) — puste miejsca i przycisk ukryty, ale trzymający
 // miejsce: wiersze stoją od początku, żeby karta nie rosła z wynikiem.
-const createGeneratedSet = (pools, set, index) => {
+const createGeneratedSet = (pools, set, index, winner, locked) => {
   const row = document.createElement('li');
   row.className = 'generatedSet';
+  row.classList.toggle('recountWinner', winner);
   const rank = document.createElement('span');
   rank.className = 'setRank';
   rank.textContent = `${index + 1}.`;
@@ -443,8 +456,16 @@ const createGeneratedSet = (pools, set, index) => {
   button.dataset.set = index;
   button.textContent = 'Do symulatora';
   button.setAttribute('aria-label', `Przenieś zestaw ${index + 1} do symulatora`);
-  button.disabled = !set;
+  button.classList.toggle('placeholder', !set);
+  button.disabled = !set || locked;
   row.append(rank, balls, hits, button);
+  // Podświetlenie widać tylko na ekranie; czytnik ekranu czyta wiersz.
+  if (winner) {
+    const note = document.createElement('span');
+    note.className = 'visuallyHidden';
+    note.textContent = 'najczęściej w symulacji liczb';
+    row.append(note);
+  }
   return row;
 };
 
@@ -513,12 +534,16 @@ drawsChoice.addEventListener('click', ({ target }) => {
 });
 
 // Jedyne miejsce, które ustawia wygląd i dostępność kontrolek na podstawie
-// trybu, gry, kuponu, wyniku generatora i trwającego liczenia. Przełączanie klas w kilku procedurach
-// naraz rozjeżdżało się przy kolejności kliknięć, której nikt nie przewidział.
+// trybu, gry, kuponu, wyniku generatora, symulacji liczb i trwającego
+// liczenia. Przełączanie klas w kilku procedurach naraz rozjeżdżało się przy
+// kolejności kliknięć, której nikt nie przewidział.
 const render = () => {
   const { pools } = GAMES[game];
   const ticket = tickets[game];
   const simulator = mode === SIMULATOR;
+  // W trakcie symulacji liczb blokuje to samo co liczenie — gra, tryb albo
+  // nowe zestawy zmieniłyby to, na czym liczy worker.
+  const busy = simulationRunning || recountRunning;
   // Generator nie potrzebuje kuponu: przycisk startu jest gotowy od razu.
   const full = !simulator || pools.every(({ size }, pool) => ticket[pool].length === size);
   // Kolumny planszy i kuponu w style.css zależą od gry, bloki data-for-mode
@@ -528,15 +553,15 @@ const render = () => {
   for (const button of gameButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.game === game));
     // Gra nie zmienia się w trakcie liczenia: wynik trafiłby do złej gry.
-    button.disabled = simulationRunning;
+    button.disabled = busy;
   }
   for (const button of modeButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-    button.disabled = simulationRunning;
+    button.disabled = busy;
   }
   for (const button of drawsChoice.children) {
     button.setAttribute('aria-pressed', String(Number(button.dataset.draws) === generatorDraws));
-    button.disabled = simulationRunning;
+    button.disabled = busy;
   }
   for (const element of gameTexts) element.classList.toggle('inactive', element.dataset.forGame !== game);
   pools.forEach(({ size }, pool) => {
@@ -562,13 +587,26 @@ const render = () => {
     : '';
   // Zawsze GENERATOR_SETS wierszy: z zestawami wyniku albo puste.
   generatedSets.replaceChildren(
-    ...Array.from({ length: GENERATOR_SETS }, (_, index) => createGeneratedSet(pools, generated?.[index], index))
+    ...Array.from({ length: GENERATOR_SETS }, (_, index) =>
+      createGeneratedSet(pools, generated?.[index], index, recounted?.winner === index, recountRunning)
+    )
   );
+  // Przycisk symulacji liczb trzyma miejsce od początku (zablokowany
+  // i niewidoczny bez zestawów); w trakcie stoi pod nim pasek.
+  recountButton.disabled = !generated;
+  recountButton.classList.toggle('inactive', recountRunning);
+  recountProgress.classList.toggle('inactive', !recountRunning);
+  recountStatus.textContent =
+    recounted === null
+      ? ''
+      : recounted.winner === null
+        ? 'Żaden z zestawów nie padł w symulacji liczb.'
+        : `Najczęściej w symulacji liczb padł zestaw ${recounted.winner + 1}.`;
   // Przycisk stoi na miejscu od początku (zablokowany), żeby układ nie skakał
   // po wybraniu ostatniej liczby; podpowiedź mówi, czego jeszcze brakuje.
   startButton.textContent = MODE_TEXTS[mode].start;
   progressLabel.textContent = MODE_TEXTS[mode].running;
-  startButton.disabled = !full;
+  startButton.disabled = !full || recountRunning;
   startButton.classList.toggle('inactive', simulationRunning);
   startHint.textContent = full ? '' : missingNumbersHint(pools, ticket);
   startHint.classList.toggle('inactive', full || simulationRunning);
@@ -587,6 +625,7 @@ const showView = (viewMode, id) => {
   mode = viewMode;
   game = id;
   generated = null;
+  recounted = null;
   const { pools, tiers } = GAMES[game];
   boards.forEach((board, pool) =>
     board.replaceChildren(
@@ -631,7 +670,7 @@ for (const button of modeButtons) button.addEventListener('click', () => openVie
 const followUrl = () => {
   const view = viewFromUrl();
   if (view.mode === mode && view.game === game) return;
-  if (simulationRunning) window.history.replaceState(null, '', urlFor(mode, game));
+  if (simulationRunning || recountRunning) window.history.replaceState(null, '', urlFor(mode, game));
   else showView(view.mode, view.game);
 };
 window.addEventListener('popstate', followUrl);
@@ -709,16 +748,18 @@ const showGenerated = (data, runGame) => {
   };
 };
 
+// Parcel 2 dołącza plik workera do paczki tylko z postaci new URL(…, import.meta.url);
+// sam napis ('simulationWorker.js') przerywa `npm run build` błędem. Worker jest
+// modułem (importuje simulation.js); bez `type: 'module'` przeglądarka odrzuci import.
+const createWorker = () => new Worker(new URL('simulationWorker.js', import.meta.url), { type: 'module' });
+
 startButton.addEventListener('click', () => {
   // Tryb, gra i wejście z chwili startu: wynik przychodzi później.
   const runMode = mode;
   const runGame = game;
   const runNumbers = tickets[game].flat();
   const runDraws = generatorDraws;
-  // Parcel 2 dołącza plik workera do paczki tylko z postaci new URL(…, import.meta.url);
-  // sam napis ('simulationWorker.js') przerywa `npm run build` błędem. Worker jest
-  // modułem (importuje simulation.js); bez `type: 'module'` przeglądarka odrzuci import.
-  simulationWorker = new Worker(new URL('simulationWorker.js', import.meta.url), { type: 'module' });
+  simulationWorker = createWorker();
 
   // Plik workera się nie wczytał (np. 404 po wdrożeniu, przeglądarka bez
   // workerów modułowych) — wyjątki z samego liczenia (także brak pamięci na
@@ -773,6 +814,7 @@ startButton.addEventListener('click', () => {
   simulationRunning = true;
   lastProgress = null;
   generated = null;
+  recounted = null;
   progressCount.textContent = '';
   winResultElement.classList.add('inactive');
   generatorResultElement.classList.add('inactive');
@@ -813,5 +855,75 @@ generatedSets.addEventListener('click', ({ target }) => {
   // następny krok to start symulacji.
   startButton.focus();
 });
+
+// Symulacja liczb: kończy ją wynik, przerwanie albo awaria. Fokus z „Przerwij”
+// (znika razem z paskiem) wraca na przycisk w tym samym miejscu — bez tego
+// spada na <body>.
+const stopRecount = () => {
+  const abortFocused = document.activeElement === recountAbort;
+  recountWorker.terminate();
+  recountWorker = null;
+  recountRunning = false;
+  // Zero już teraz, pod ukrytym paskiem: przy następnym starcie wypełnienie
+  // cofałoby się z poprzedniego końca na oczach odwiedzającego (przejście
+  // w style.css).
+  showRecountProgress(0);
+  render();
+  if (abortFocused) recountButton.focus();
+};
+
+// Pasek bez liczb na ekranie: wypełnienie (--progress, 0–1) i procent dla
+// czytnika ekranu. Procent tylko przy zmianie — atrybut zmieniany
+// kilkadziesiąt razy na sekundę zasypywałby czytnik.
+const showRecountProgress = (fraction) => {
+  recountFill.style.setProperty('--progress', fraction);
+  const percent = String(Math.floor(fraction * 100));
+  if (recountBar.getAttribute('aria-valuenow') !== percent) recountBar.setAttribute('aria-valuenow', percent);
+};
+
+recountButton.addEventListener('click', () => {
+  if (!generated) return;
+  const runGame = game;
+  recountWorker = createWorker();
+  // Plik workera się nie wczytał albo liczenie rzuciło ({type: 'error'}).
+  // Komunikat w karcie wyniku, jak awaria generowania.
+  const failRecount = () => {
+    stopRecount();
+    abortedElement.textContent = 'Symulacja liczb nie powiodła się. Odśwież stronę i spróbuj ponownie.';
+    abortedElement.classList.remove('inactive');
+  };
+  recountWorker.addEventListener('error', failRecount);
+  recountWorker.addEventListener('message', ({ data }) => {
+    if (data.type === 'error') {
+      failRecount();
+      return;
+    }
+    if (data.type === 'progress') {
+      showRecountProgress(data.drawsNumber / RECOUNT_DRAWS);
+      return;
+    }
+    recounted = { winner: data.winner };
+    stopRecount();
+  });
+
+  recountRunning = true;
+  recounted = null;
+  abortedElement.classList.add('inactive');
+  render();
+  // Przycisk zamienia się w pasek; fokus przechodzi na „Przerwij” obok.
+  recountAbort.focus();
+  // Zestawy płasko, jak kupon (pula po puli).
+  recountWorker.postMessage({
+    mode: 'recount',
+    game: runGame,
+    sets: generated.map(({ numbers }) => numbers.flat()),
+    draws: RECOUNT_DRAWS,
+  });
+});
+
+// Jak przy generowaniu: pętla workera nie odbierze wiadomości, więc
+// przerwanie to zabicie wątku. Bez komunikatu i bez podświetlenia — zestawy
+// stoją jak po generowaniu.
+recountAbort.addEventListener('click', stopRecount);
 
 showView(mode, game);
