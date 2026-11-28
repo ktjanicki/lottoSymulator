@@ -2,6 +2,27 @@
 
 Sekcje wydania: Dodane, Zmienione, Poprawione, Usunięte, Znane ograniczenia.
 
+## [1.20.0] — 2026-11-28
+
+### Dodane
+
+- Generator: przycisk „Wykonaj symulację liczb” pod wygenerowanymi
+  zestawami przeprowadza kolejne 3 mld losowań i podświetla na zielono ten
+  z sześciu zestawów, który padł w nich najczęściej (przy remisie — ten,
+  który pierwszy doszedł do największej liczby trafień).
+- W trakcie symulacji liczb przycisk zamienia się w pasek postępu, obok
+  przycisk „Przerwij”.
+- Zdanie o symulacji liczb w opisie działania generatora.
+
+### Znane ograniczenia
+
+- Zgody nie da się wycofać na stronie (historia i statystyki); ciasteczka
+  `_ga` trzeba usunąć w przeglądarce.
+- `www.lottosymulator.pl` podaje stronę zamiast przekierowania na
+  `lottosymulator.pl` (wskazuje go adres kanoniczny); serwer nie kompresuje
+  odpowiedzi.
+- Wynik symulacji liczb nie trafia do historii.
+
 ## [1.19.0] — 2026-11-17
 
 ### Zmienione
