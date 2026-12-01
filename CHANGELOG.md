@@ -2,6 +2,27 @@
 
 Sekcje wydania: Dodane, Zmienione, Poprawione, Usunięte, Znane ograniczenia.
 
+## [1.20.1] — 2026-12-01
+
+### Zmienione
+
+- Generator: przycisk „Wykonaj symulację liczb” nazywa się „Wylosuj kupon”;
+  pasek postępu, komunikaty dla czytnika ekranu i komunikat awarii mówią
+  o losowaniu kuponu.
+- Losowanie kuponu przeprowadza 5 mld losowań zamiast 3 mld; pod przyciskiem
+  podpowiedź z liczbą losowań.
+- Nagłówek karty w generatorze: „Lista kuponów”.
+- Mocniejsza zieleń podświetlenia kuponu, który padł najczęściej.
+
+### Znane ograniczenia
+
+- Zgody nie da się wycofać na stronie (historia i statystyki); ciasteczka
+  `_ga` trzeba usunąć w przeglądarce.
+- `www.lottosymulator.pl` podaje stronę zamiast przekierowania na
+  `lottosymulator.pl` (wskazuje go adres kanoniczny); serwer nie kompresuje
+  odpowiedzi.
+- Wynik losowania kuponu nie trafia do historii.
+
 ## [1.20.0] — 2026-11-28
 
 ### Dodane
