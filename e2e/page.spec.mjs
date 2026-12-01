@@ -898,6 +898,8 @@ test(
     await expect(drawsButton(page, '100\u00a0mln')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('heading', { name: 'Liczba losowań' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Twoje liczby' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Lista kuponów' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Maszyna losująca' })).toBeHidden();
     // Przed wynikiem: sześć pustych wierszy, bez przycisków do kliknięcia.
     await expect(setRows(page)).toHaveCount(6);
     await expect(page.locator('.generatedSets .slot')).toHaveCount(6 * 7);
@@ -916,6 +918,8 @@ test(
     await expect(page.locator('.startButton')).toHaveText('Rozpocznij symulację');
     await expect(page.locator('.startButton')).toBeDisabled();
     await expect(page.getByRole('heading', { name: 'Jak działa generator?' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Maszyna losująca' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Lista kuponów' })).toBeHidden();
 
     await page.goBack();
     await expect(page).toHaveURL(/#generator-eurojackpot$/);
@@ -1168,8 +1172,8 @@ const recountingWorker = ({ generated, recount, winner = 2, fraction = 0.4 }) =>
   };
 };
 
-const recountButton = (page) => page.getByRole('button', { name: 'Wykonaj symulację liczb' });
-const recountBar = (page) => page.getByRole('progressbar', { name: 'Postęp symulacji liczb' });
+const recountButton = (page) => page.getByRole('button', { name: 'Wylosuj kupon' });
+const recountBar = (page) => page.getByRole('progressbar', { name: 'Postęp losowania kuponu' });
 // Położenie w dokumencie, nie w oknie: kliknięcie przewija stronę do przycisku.
 const pageBox = (locator) =>
   locator.evaluate((element) => {
@@ -1183,18 +1187,27 @@ test('symulacja liczb: przycisk dopiero pod zestawami generatora, w trakcie pase
   await page.addInitScript(recountingWorker, { generated: GENERATED, recount: 'progress' });
   await page.goto('/#generator-eurojackpot');
   await page.locator('.cookieDecline').click();
-  // Przed wynikiem nie ma czego liczyć.
+  // Przed wynikiem nie ma czego liczyć — podpowiedź do niewidocznego
+  // przycisku też znika.
   await expect(recountButton(page)).toBeHidden();
+  await expect(page.locator('.recountHint')).toBeHidden();
   await page.locator('.startButton').click();
   await expect(recountButton(page)).toBeVisible();
   const buttonBox = await pageBox(recountButton(page));
   // Przycisk pod zestawami, nie obok.
   expect(buttonBox.y).toBeGreaterThan((await pageBox(setRows(page).last())).y);
+  // Podpowiedź pod przyciskiem podaje liczbę losowań, którą dostaje worker
+  // (niżej: 5e9) — wpisana na sztywno rozjechałaby się z nią.
+  await expect(page.locator('.recountHint')).toBeVisible();
+  await expect(page.locator('.recountHint')).toHaveText(
+    'Po wykonaniu 5 mld losowań zostanie wskazany kupon, który padnie największą liczbę razy'
+  );
+  expect((await pageBox(page.locator('.recountHint'))).y).toBeGreaterThan(buttonBox.y + buttonBox.height - 1);
 
   await recountButton(page).click();
-  // Worker dostaje pokazane zestawy (płasko, pula po puli) i 3 mld losowań.
+  // Worker dostaje pokazane zestawy (płasko, pula po puli) i 5 mld losowań.
   expect(await page.evaluate(() => window.recountMessages)).toEqual([
-    { mode: 'recount', game: 'eurojackpot', sets: GENERATED.eurojackpot.map((set) => set.flat()), draws: 3e9 },
+    { mode: 'recount', game: 'eurojackpot', sets: GENERATED.eurojackpot.map((set) => set.flat()), draws: 5e9 },
   ]);
   // Przycisk zamienia się w pasek w tym samym miejscu; na ekranie bez liczb.
   await expect(recountButton(page)).toBeHidden();
@@ -1241,8 +1254,8 @@ test('symulacja liczb podświetla zestaw wskazany przez worker, a nowe zestawy i
   // Trzeci wiersz, nie pierwszy: podświetlenie idzie za indeksem z workera.
   await expect(page.locator('.recountWinner')).toHaveCount(1);
   await expect(setRows(page).nth(2)).toHaveClass(/\brecountWinner\b/);
-  await expect(setRows(page).nth(2)).toContainText('najczęściej w symulacji liczb');
-  await expect(page.locator('.recountStatus')).toHaveText('Najczęściej w symulacji liczb padł zestaw 3.');
+  await expect(setRows(page).nth(2)).toContainText('najczęściej w losowaniu kuponu');
+  await expect(page.locator('.recountStatus')).toHaveText('Najczęściej padł kupon 3.');
   // Na ekranie samo podświetlenie: liczby trafień z generowania bez zmian.
   await expect(page.locator('.setHits')).toHaveText(['9 razy', '8 razy', '7 razy', '6 razy', '5 razy', '4 razy']);
   const background = await setRows(page)
@@ -1278,7 +1291,7 @@ test('odmowa workera w symulacji liczb kończy się komunikatem i odblokowaną s
   await recountButton(page).click();
 
   await expect(page.locator('.simulationAborted')).toHaveText(
-    'Symulacja liczb nie powiodła się. Odśwież stronę i spróbuj ponownie.'
+    'Losowanie kuponu nie powiodło się. Odśwież stronę i spróbuj ponownie.'
   );
   await expect(recountBar(page)).toBeHidden();
   await expect(recountButton(page)).toBeFocused();
@@ -1292,8 +1305,8 @@ test(
   'symulacja liczb prawdziwym workerem (Mini Lotto) kończy się jednym podświetlonym zestawem, bez naruszeń CSP',
   { tag: '@prod' },
   async ({ page }) => {
-    // 3 mld losowań: ok. minuty na komputerze, na wolnej maszynie kilka.
-    test.setTimeout(600_000);
+    // 5 mld losowań: półtorej minuty na komputerze, na wolnej maszynie kilka.
+    test.setTimeout(960_000);
     await page.addInitScript(recordViolations);
     await page.goto('/#generator-minilotto');
     await page.locator('.cookieDecline').click();
@@ -1303,10 +1316,10 @@ test(
 
     await recountButton(page).click();
     await expect(recountBar(page)).toBeVisible();
-    await expect(page.locator('.recountWinner')).toHaveCount(1, { timeout: 540_000 });
+    await expect(page.locator('.recountWinner')).toHaveCount(1, { timeout: 900_000 });
     await expect(recountBar(page)).toBeHidden();
     await expect(recountButton(page)).toBeVisible();
-    await expect(page.locator('.recountStatus')).toHaveText(/^Najczęściej w symulacji liczb padł zestaw [1-6]\.$/);
+    await expect(page.locator('.recountStatus')).toHaveText(/^Najczęściej padł kupon [1-6]\.$/);
     // Zestawy zostają te same: symulacja liczb tylko je podświetla.
     expect(await setNumbers(page)).toEqual(sets);
     await expect(page.locator('.simulationAborted')).toBeHidden();

@@ -74,6 +74,7 @@ const recountBar = document.querySelector('.recountBar');
 const recountFill = document.querySelector('.recountFill');
 const recountAbort = document.querySelector('.recountAbort');
 const recountStatus = document.querySelector('.recountStatus');
+const recountHint = document.querySelector('.recountHint');
 const historySection = document.querySelector('.history');
 const historyToggle = document.querySelector('.historyToggle');
 const historyLabel = document.querySelector('.historyLabel');
@@ -463,7 +464,7 @@ const createGeneratedSet = (pools, set, index, winner, locked) => {
   if (winner) {
     const note = document.createElement('span');
     note.className = 'visuallyHidden';
-    note.textContent = 'najczęściej w symulacji liczb';
+    note.textContent = 'najczęściej w losowaniu kuponu';
     row.append(note);
   }
   return row;
@@ -514,6 +515,10 @@ const createStat = (tier) => {
   item.append(value, ' ', label);
   return item;
 };
+
+// Liczba losowań w podpowiedzi z RECOUNT_DRAWS — tej samej, którą dostaje
+// worker; wpisana w index.html rozjechałaby się z nią po zmianie.
+recountHint.textContent = `Po wykonaniu ${formatDrawsChoice(RECOUNT_DRAWS)} losowań zostanie wskazany kupon, który padnie największą liczbę razy`;
 
 // Przycisk na każdą liczbę losowań generatora: „100 mln” … „3 mld”.
 drawsChoice.replaceChildren(
@@ -600,8 +605,8 @@ const render = () => {
     recounted === null
       ? ''
       : recounted.winner === null
-        ? 'Żaden z zestawów nie padł w symulacji liczb.'
-        : `Najczęściej w symulacji liczb padł zestaw ${recounted.winner + 1}.`;
+        ? 'Żaden z kuponów nie padł.'
+        : `Najczęściej padł kupon ${recounted.winner + 1}.`;
   // Przycisk stoi na miejscu od początku (zablokowany), żeby układ nie skakał
   // po wybraniu ostatniej liczby; podpowiedź mówi, czego jeszcze brakuje.
   startButton.textContent = MODE_TEXTS[mode].start;
@@ -889,7 +894,7 @@ recountButton.addEventListener('click', () => {
   // Komunikat w karcie wyniku, jak awaria generowania.
   const failRecount = () => {
     stopRecount();
-    abortedElement.textContent = 'Symulacja liczb nie powiodła się. Odśwież stronę i spróbuj ponownie.';
+    abortedElement.textContent = 'Losowanie kuponu nie powiodło się. Odśwież stronę i spróbuj ponownie.';
     abortedElement.classList.remove('inactive');
   };
   recountWorker.addEventListener('error', failRecount);

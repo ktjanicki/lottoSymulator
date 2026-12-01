@@ -104,7 +104,10 @@
     <main class="layout">
       <section class="card numbersTable" aria-labelledby="numbersTitle">
         <div class="cardHeader">
-          <h2 id="numbersTitle">Maszyna losująca</h2>
+          <h2 id="numbersTitle">
+            <span data-for-mode="simulator">Maszyna losująca</span>
+            <span data-for-mode="generator">Lista kuponów</span>
+          </h2>
           <p class="selectNumbersTip">
             <span data-for-game="lotto" data-for-mode="simulator">Wybierz sześć liczb z 49</span>
             <span data-for-game="minilotto" data-for-mode="simulator" class="inactive">Wybierz pięć liczb z 42</span>
@@ -130,23 +133,26 @@
              przycisk „zamienia się” w pasek bez zmiany wysokości karty.
              Postęp bez liczb na ekranie — procent tylko dla czytnika ekranu
              (aria-valuenow). Komunikat o zwycięzcy tylko dla czytnika: na
-             ekranie mówi o nim samo podświetlenie. -->
+             ekranie mówi o nim samo podświetlenie. Podpowiedź pod przyciskiem
+             (liczbę losowań wstawia index.js) zostaje w trakcie, znika razem
+             z przyciskiem przed wynikiem generatora. -->
         <div class="recount" data-for-mode="generator">
-          <button type="button" class="recountButton" disabled>Wykonaj symulację liczb</button>
+          <button type="button" class="recountButton" disabled>Wylosuj kupon</button>
           <div class="recountProgress inactive">
             <div
               class="recountBar"
               role="progressbar"
-              aria-label="Postęp symulacji liczb"
+              aria-label="Postęp losowania kuponu"
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow="0"
             >
               <span class="recountFill" aria-hidden="true"></span>
-              <span class="recountLabel">Symulacja liczb w toku</span>
+              <span class="recountLabel">Losowanie kuponu w toku</span>
             </div>
             <button type="button" class="recountAbort">Przerwij</button>
           </div>
+          <p class="recountHint"></p>
           <p class="recountStatus visuallyHidden" role="status"></p>
         </div>
       </section>
@@ -241,8 +247,8 @@
           zestawy najczęstsze w symulacji nie mają w prawdziwej grze większych szans od innych.
         </p>
         <p>
-          Przycisk „Wykonaj symulację liczb” przeprowadza kolejne 3 miliardy losowań i podświetla ten z sześciu
-          zestawów, który padł w nich najczęściej — to również wynik przypadku.
+          Przycisk „Wylosuj kupon” przeprowadza kolejne 5 miliardów losowań i podświetla ten z sześciu zestawów, który
+          padł w nich najczęściej — to również wynik przypadku.
         </p>
       </section>
       <section class="about" aria-labelledby="aboutTitle" data-for-game="lotto">

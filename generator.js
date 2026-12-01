@@ -18,10 +18,11 @@ export const GENERATOR_DRAWS = [100_000_000, 300_000_000, 500_000_000, 1_000_000
 
 // Tyle losowań przeprowadza symulacja liczb — drugie liczenie, tylko
 // zestawów z wyniku generatora (recountSets). Jedyne miejsce z tą liczbą:
-// strona wysyła ją workerowi; słowami powtarza ją tekst „Jak działa
-// generator?” w index.html (pilnuje test). Czas rośnie z nią liniowo: 3 mld to ok. 50 s
-// na komputerze (pomiar, Node), na telefonie kilka razy dłużej.
-export const RECOUNT_DRAWS = 3_000_000_000;
+// strona wysyła ją workerowi i wpisuje w podpowiedź pod przyciskiem; słowami
+// powtarza ją tekst „Jak działa generator?” w index.html (pilnuje test). Czas
+// rośnie z nią liniowo: 5 mld to ok. 85 s na komputerze (pomiar przy 3 mld,
+// Node: ok. 50 s), na telefonie kilka razy dłużej.
+export const RECOUNT_DRAWS = 5_000_000_000;
 
 // Tyle najczęstszych zestawów zwraca generator i pokazuje strona (wiersze
 // wyniku w index.js, wysokość karty w style.css).
@@ -214,14 +215,14 @@ export const recountSets = (
   if (targets.length === 0 || new Set(targets).size !== targets.length) {
     throw new RangeError(`Zestawy mają być niepuste i różne, są: ${JSON.stringify(sets)}.`);
   }
-  // Float64Array, nie węższy licznik: Mini Lotto przy 3 mld losowań to średnio
-  // ok. 3500 trafień na zestaw, przy 20 mld Uint16Array przekręciłby się
+  // Float64Array, nie węższy licznik: Mini Lotto przy 5 mld losowań to średnio
+  // ok. 5900 trafień na zestaw, przy 20 mld Uint16Array przekręciłby się
   // bez słowa.
   const hits = new Float64Array(targets.length);
   let winner = -1;
   let winnerHits = 0;
   let untilProgress = progressEvery;
-  // Zwykłe pętle i tablice: to środek 3 mld losowań.
+  // Zwykłe pętle i tablice: to środek 5 mld losowań.
   for (let draw = 1; draw <= draws; draw++) {
     const index = Math.floor(random() * total);
     for (let i = 0; i < targets.length; i++) {

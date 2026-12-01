@@ -62,7 +62,7 @@
   --gold-ring: rgba(217, 119, 6, 0.35);
   /* Wiersz zestawu, który padł najczęściej w symulacji liczb: odcień --go,
      przezroczysty — złote i niebieskie kule zostają czytelne. */
-  --highlight: rgba(34, 197, 94, 0.24);
+  --highlight: rgba(34, 197, 94, 0.42);
   /* Wypełnienie paska symulacji liczb: jasny odcień --go, żeby podpis
      (--text) miał kontrast i na wypełnionej, i na pustej części. */
   --fill: rgba(21, 128, 61, 0.22);
@@ -106,7 +106,7 @@
     --ball-lo: #1a1e33;
     --ball-text: #e8eaf6;
     --gold-ring: rgba(251, 191, 36, 0.4);
-    --highlight: rgba(34, 197, 94, 0.22);
+    --highlight: rgba(34, 197, 94, 0.4);
     --fill: rgba(34, 197, 94, 0.3);
     --euro-ring: rgba(96, 165, 250, 0.45);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);
@@ -531,6 +531,20 @@ h2 {
 .recount > .recountButton,
 .recount > .recountProgress {
   grid-area: 1 / 1;
+}
+
+/* Podpowiedź pod przyciskiem — także pod paskiem w trakcie. Przed wynikiem
+   generatora trzyma miejsce jak przycisk: karta nie rośnie z wynikiem. */
+.recountHint {
+  grid-area: 2 / 1;
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.recountButton:disabled ~ .recountHint {
+  visibility: hidden;
 }
 
 .recountButton {
