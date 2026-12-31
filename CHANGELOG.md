@@ -2,6 +2,22 @@
 
 Sekcje wydania: Dodane, Zmienione, Poprawione, Usunięte, Znane ograniczenia.
 
+## [1.20.4] — 2026-12-31
+
+### Zmienione
+
+- minimatch (zależność ESLinta) 11.0.31, a z nim brace-expansion 5.1.6
+  i @isaacs/nonrecursive-glob-match 1.1.14; nie trafia do strony.
+
+### Znane ograniczenia
+
+- Zgody nie da się wycofać na stronie (historia i statystyki); ciasteczka
+  `_ga` trzeba usunąć w przeglądarce.
+- `www.lottosymulator.pl` podaje stronę zamiast przekierowania na
+  `lottosymulator.pl` (wskazuje go adres kanoniczny); serwer nie kompresuje
+  odpowiedzi.
+- Wynik losowania kuponu nie trafia do historii.
+
 ## [1.20.3] — 2026-12-07
 
 ### Zmienione
