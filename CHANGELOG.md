@@ -2,6 +2,22 @@
 
 Sekcje wydania: Dodane, Zmienione, Poprawione, Usunięte, Znane ograniczenia.
 
+## [1.20.5] — 2026-12-31
+
+### Zmienione
+
+- semver (zależność Parcela) 7.8.6 — poprawka bezpieczeństwa parsowania
+  zakresów wersji; nie trafia do strony.
+
+### Znane ograniczenia
+
+- Zgody nie da się wycofać na stronie (historia i statystyki); ciasteczka
+  `_ga` trzeba usunąć w przeglądarce.
+- `www.lottosymulator.pl` podaje stronę zamiast przekierowania na
+  `lottosymulator.pl` (wskazuje go adres kanoniczny); serwer nie kompresuje
+  odpowiedzi.
+- Wynik losowania kuponu nie trafia do historii.
+
 ## [1.20.4] — 2026-12-31
 
 ### Zmienione
